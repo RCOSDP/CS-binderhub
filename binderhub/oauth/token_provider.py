@@ -13,7 +13,7 @@ class BinderHubTokenProvider:
             return None
         orm_token = orm.OAuthAccessToken.find(self.db, token)
         if orm_token is None:
-            app_log.warning('No token for %s', token)
+            app_log.warning('Unknown OAuth2 access token')
             return None
         app_log.debug('Found token for %s', orm_token.user_name)
         return orm_token.user
