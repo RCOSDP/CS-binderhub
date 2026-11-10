@@ -47,7 +47,8 @@ async def test_auth(app, path, authenticated, use_session):
     assert "/hub/login" in urlparse(r.url).path
 
     # acquire a _xsrf cookie to pass in the post request we are about to make
-    login_url = f"{app.hub_url}/hub/login"
+    # hub_url should already end in /
+    login_url = f"{app.hub_url}hub/login"
     r2 = await async_requests.get(login_url)
     assert r2.status_code == 200, f"{r2.status_code} {r2.url}"
     _xsrf_cookie = r2.cookies.get("_xsrf", path="/hub/")
@@ -78,7 +79,7 @@ async def test_auth(app, path, authenticated, use_session):
             "/build/gh/binderhub-ci-repos/requirements/d687a7f9e6946ab01ef2baa7bd6d5b73c6e904fd",
             True,
             24,
-            200,  # due to event-stream, status is always 200 even when rejected
+            403,
         ),
         # ban_networks shouldn't affect health endpoint
         ("/health", True, 32, (200, 503)),

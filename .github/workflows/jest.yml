@@ -5,12 +5,12 @@ on:
   pull_request:
     paths:
       - "binderhub/static/js/**"
-      - "js/packages/binderhub-client/**"
+      - "js/**"
       - ".github/workflows/jest.yml"
   push:
     paths:
       - "binderhub/static/js/**"
-      - "js/packages/binderhub-client/**"
+      - "js/**"
       - ".github/workflows/jest.yml"
     branches-ignore:
       - "dependabot/**"
@@ -22,7 +22,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: "Setup dependencies"
         run: |
@@ -33,4 +33,4 @@ jobs:
           npm test
 
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v5
+        uses: codecov/codecov-action@v7

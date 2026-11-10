@@ -18,6 +18,7 @@ from tornado.ioloop import IOLoop
 from tornado.log import app_log
 from traitlets import Any, Bool, Dict, Integer, List, Unicode, default
 from traitlets.config import LoggingConfigurable
+from urllib3.exceptions import ReadTimeoutError
 
 from .utils import KUBE_REQUEST_TIMEOUT, ByteSpecification, rendezvous_rank
 
@@ -107,7 +108,13 @@ class BuildExecutor(LoggingConfigurable):
 
     memory_limit = ByteSpecification(
         0,
-        help="Memory limit for the build process in bytes (optional suffixes K M G T).",
+        help="""Memory limit for the build process in bytes (optional suffixes K M G T).
+
+            DEPRECATED: repo2docker does not support setting per-build resource limits,
+            this is typically done via `docker buildx create`.
+            or on a docker-in-docker pod.
+            Resources cannot generally be limited per-build.
+            """,
         config=True,
     )
 
@@ -168,10 +175,6 @@ class BuildExecutor(LoggingConfigurable):
 
         if self.push_secret:
             r2d_options.append("--push")
-
-        if self.memory_limit:
-            r2d_options.append("--build-memory-limit")
-            r2d_options.append(str(self.memory_limit))
 
         r2d_options += self.repo2docker_extra_args
 
@@ -322,9 +325,37 @@ class KubernetesBuildExecutor(BuildExecutor):
         config=True,
     )
 
+    resources = Dict(
+        help="""
+        Kubernetes resources for the build pod.
+        Note: This does not apply to the build itself, only the invocation of repo2docker.
+        """,
+        config=True,
+    )
+
+    @default("resources")
+    def _default_resources(self):
+        resources = {
+            "limits": {},
+            "requests": {},
+        }
+        if self.memory_limit:
+            self.log.warning(
+                "Using deprecated KubernetesBuildExecutor.memory_limit. Use KubernetesBuildExecutor.resources."
+            )
+            resources["requests"]["memory"] = self.memory_request
+            resources["limits"]["memory"] = self.memory_limit
+        if self.memory_request:
+            self.log.warning(
+                "Using deprecated KubernetesBuildExecutor.memory_request. Use KubernetesBuildExecutor.resources."
+            )
+            resources["requests"]["memory"] = self.memory_request
+        return resources
+
     memory_request = ByteSpecification(
         0,
         help=(
+            "DEPRECATED: use KubernetesBuildExecutor.resources."
             "Memory request of the build pod in bytes (optional suffixes K M G T). "
             "The actual building happens in the docker daemon, "
             "but setting request in the build pod makes sure that memory is reserved for the docker build "
@@ -456,7 +487,11 @@ class KubernetesBuildExecutor(BuildExecutor):
 
         if not self.registry_credentials and self.push_secret:
             volume_mounts.append(
-                client.V1VolumeMount(mount_path="/root/.docker", name="docker-config")
+                client.V1VolumeMount(
+                    mount_path="/root/.docker/config.json",
+                    name="docker-config",
+                    sub_path="config.json",
+                )
             )
             volumes.append(
                 client.V1Volume(
@@ -527,10 +562,7 @@ class KubernetesBuildExecutor(BuildExecutor):
                         name="builder",
                         args=self.get_cmd(),
                         volume_mounts=volume_mounts,
-                        resources=client.V1ResourceRequirements(
-                            limits={"memory": self.memory_limit},
-                            requests={"memory": self.memory_request},
-                        ),
+                        resources=self.resources,
                         env=env,
                     )
                 ],
@@ -643,6 +675,10 @@ class KubernetesBuildExecutor(BuildExecutor):
                         self.cleanup()
                     elif self.pod.status.phase == "Failed":
                         self.cleanup()
+            except ReadTimeoutError:
+                # just retry after timeout, don't fail
+                app_log.warning("Timeout in watch stream for %s", self.name)
+                pass
             except Exception:
                 app_log.exception("Error in watch stream for %s", self.name)
                 raise

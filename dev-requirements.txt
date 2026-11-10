@@ -1,7 +1,6 @@
 beautifulsoup4[html5lib]
 build
 chartpress>=2.1
-click
 dockerspawner
 jsonschema
 jupyter-repo2docker @ git+https://github.com/RCOSDP/CS-repo2docker.git@2026.10.0
@@ -14,4 +13,3 @@ pytest-cov
 pytest-timeout
 pytest_playwright
 requests
-ruamel.yaml>=0.17.30

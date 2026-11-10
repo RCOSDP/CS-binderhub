@@ -159,9 +159,10 @@ config:
   export SERVICE_IP=$(kubectl get svc --namespace {{ .Release.Namespace }} {{ template "fullname" . }} -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
   echo http://$SERVICE_IP:{{ .Values.service.externalPort }}
 {{- else if contains "ClusterIP"  .Values.service.type }}
-  export POD_NAME=$(kubectl get pods --namespace {{ .Release.Namespace }} -l "app={{ template "fullname" . }}" -o jsonpath="{.items[0].metadata.name}")
+  export POD_NAME=$(kubectl get pods --namespace {{ .Release.Namespace }} -l "component=binder" -o name)
+  export POD_PORT=$(kubectl get svc binder -o jsonpath="{.spec.ports[0].targetPort}")
   echo "Visit http://127.0.0.1:8080 to use your application"
-  kubectl port-forward $POD_NAME 8080:{{ .Values.service.externalPort }}
+  kubectl port-forward $POD_NAME 8080:$POD_PORT
 {{- end }}
 
 {{- $breaking := "" }}
@@ -197,6 +198,10 @@ config:
 {{- $breaking = print $breaking "\n    enabled: true" }}
 {{- $breaking = print $breaking "\n\nas of version 0.3.0 is not used anymore." }}
 {{- $breaking = print $breaking "\n\nThe image cleaner is either disabled or adapted to the value of imageBuilderType." }}
+{{- end }}
+
+{{- if hasKey .Values.imageCleaner.host "dockerSocket" }}
+{{- $breaking = print $breaking "\n\nCHANGED: imageCleaner.host.dockerSocket has been removed, use imageCleaner.host.dockerSocketDir and imageCleaner.host.dockerSocketHost instead" }}
 {{- end }}
 
 {{- if $breaking }}
