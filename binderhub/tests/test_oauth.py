@@ -2,10 +2,12 @@
 
 import json
 import re
+from unittest import mock
 from urllib.parse import urlparse
 
 import pytest
 
+from ..oauth.orm import OAuthAccessToken
 from .utils import async_requests
 
 
@@ -113,3 +115,13 @@ async def test_build_user_options_not_allowed(app, use_session):
         'phase': 'failed',
         'message': 'User options not allowed: image\n',
     }]
+
+
+async def test_expired_access_token(app, use_session):
+    access_token = await get_access_token(app)
+    expired = OAuthAccessToken.now() + 3601
+    with mock.patch.object(OAuthAccessToken, 'now', return_value=expired):
+        r = await async_requests.get(f'{app.url}/api/services', headers={
+            'Authorization': 'Bearer {}'.format(access_token),
+        })
+    assert r.status_code == 403
