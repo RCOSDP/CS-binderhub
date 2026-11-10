@@ -129,11 +129,16 @@ class BaseHandler(HubOAuthenticated, web.RequestHandler):
         self.set_header("x-ratelimit-reset", str(limit["reset"]))
         self.set_header("x-ratelimit-limit", str(rate_limiter.limit))
 
+    # True when the current user is authenticated by an OAuth2 access token
+    # issued by this BinderHub, not by a cookie which browsers send cross-site
+    oauth2_token_authenticated = False
+
     def get_current_user(self):
         token_provider = self.settings.get("oauth2_token_provider", None)
         if token_provider is not None:
             user = token_provider.get_user_token(self)
             if user is not None:
+                self.oauth2_token_authenticated = True
                 return user
         if not self.settings["auth_enabled"]:
             return "anonymous"

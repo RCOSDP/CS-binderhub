@@ -1,5 +1,6 @@
 """Test for OAuth modules"""
 
+import json
 import re
 from urllib.parse import urlparse
 
@@ -15,6 +16,30 @@ def use_session():
     yield "run the test function"
     # teardown
     async_requests.delete_session()
+
+
+async def get_access_token(app):
+    url = f'{app.url}/api/oauth2/authorize?client_id=AAAA&response_type=code'
+    r = await async_requests.get(url, allow_redirects=False)
+    code = re.search(r'code=([^=&]+)', r.headers['Location']).group(1)
+    r = await async_requests.post(f'{app.url}/api/oauth2/token', data={
+        'grant_type': 'authorization_code',
+        'client_id': 'AAAA',
+        'client_secret': 'BBBB',
+        'code': code,
+        'redirect_uri': 'http://192.168.168.167:5000/project/binderhub/callback',
+    })
+    return r.json()['access_token']
+
+
+async def build_events(url):
+    r = await async_requests.get(url, stream=True, headers={'Accept': 'text/event-stream'})
+    events = []
+    async for line in async_requests.iter_lines(r):
+        line = line.decode('utf8', 'replace')
+        if line.startswith('data:'):
+            events.append(json.loads(line.split(':', 1)[1]))
+    return events
 
 
 async def test_oauth_flow(app, use_session):
@@ -60,3 +85,31 @@ async def test_api_not_authenticated(app, path, use_session):
     url = f'{app.url}{path}'
     r = await async_requests.get(url, allow_redirects=False)
     assert r.status_code == 403, f"{r.status_code} {url}"
+
+
+@pytest.mark.parametrize(
+    'query',
+    [
+        'useropt.rdm_node=https%3A%2F%2Frdm.example%2F',
+        'repo_token=attacker-token',
+    ],
+)
+async def test_build_params_require_oauth_token(app, use_session, query):
+    slug = 'gh/binderhub-ci-repos/cached-minimal-dockerfile/HEAD'
+    events = await build_events(f'{app.url}/build/{slug}?{query}')
+    assert events == [{
+        'phase': 'failed',
+        'message': 'useropt.* and repo_token require an OAuth2 access token of BinderHub\n',
+    }]
+
+
+async def test_build_user_options_not_allowed(app, use_session):
+    access_token = await get_access_token(app)
+    slug = 'gh/binderhub-ci-repos/cached-minimal-dockerfile/HEAD'
+    events = await build_events(
+        f'{app.url}/build/{slug}?token={access_token}&useropt.image=attacker%2Fimage'
+    )
+    assert events == [{
+        'phase': 'failed',
+        'message': 'User options not allowed: image\n',
+    }]

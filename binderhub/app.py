@@ -301,6 +301,18 @@ class BinderHub(Application):
         """,
         config=True)
 
+    allowed_user_options = List(
+        Unicode(),
+        ["rdm_node", "rdm_api_url", "rdm_node_id"],
+        help="""
+        Names of user options which build requests can pass to the spawner
+        as `useropt.<name>` query parameters.
+
+        They are accepted only from requests authenticated by an OAuth2 access token
+        issued by this BinderHub.
+        """,
+        config=True)
+
     port = Integer(
         8585,
         help="""
@@ -1069,6 +1081,7 @@ class BinderHub(Application):
                 "banner_message": self.banner_message,
                 "extra_footer_scripts": self.extra_footer_scripts,
                 "allowed_hosts": self.allowed_hosts,
+                "allowed_user_options": self.allowed_user_options,
                 "extra_header_html": self.extra_header_html,
                 "jinja2_env": jinja_env,
                 "build_docker_config": self.build_docker_config,

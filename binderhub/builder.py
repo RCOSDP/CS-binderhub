@@ -351,6 +351,28 @@ class BuildHandler(BaseHandler):
             await self.fail(f"No provider found for prefix {provider_prefix}")
             return
 
+        self.user_options = {
+            key[len("useropt.") :]: "\t".join(v.decode("utf8") for v in values)
+            for key, values in self.request.query_arguments.items()
+            if key.startswith("useropt.")
+        }
+        repo_token = self.get_argument("repo_token", None)
+        if (
+            self.user_options or repo_token is not None
+        ) and not self.oauth2_token_authenticated:
+            await self.fail(
+                "useropt.* and repo_token require an OAuth2 access token of BinderHub"
+            )
+            return
+        disallowed_options = set(self.user_options) - set(
+            self.settings["allowed_user_options"]
+        )
+        if disallowed_options:
+            await self.fail(
+                f"User options not allowed: {', '.join(sorted(disallowed_options))}"
+            )
+            return
+
         # create a heartbeat
         asyncio.create_task(self.keep_alive())
         spec = spec.rstrip("/")
@@ -388,7 +410,6 @@ class BuildHandler(BaseHandler):
                                                               auth_provider_id)
             if auth_token is not None and not (await provider.validate_authorized_token(auth_token)):
                 auth_token = None
-            repo_token = self.get_argument('repo_token', None)
             if repo_token is not None:
                 app_log.info('Repotoken acquired: length={}'.format(len(repo_token)))
                 state = self.tokenstore.new_session(spec, user, provider_prefix, auth_provider_id)
@@ -843,11 +864,7 @@ class BuildHandler(BaseHandler):
                     "binder_client_ip": client_ip,
                 }
                 extra_args['repo_token'] = self.repo_token
-                for key, values in self.request.query_arguments.items():
-                    if not key.startswith('useropt.'):
-                        continue
-                    app_log.debug('extra_args: {}={}'.format(key, values))
-                    extra_args[key[8:]] = '\t'.join([v.decode('utf8') for v in values])
+                extra_args.update(self.user_options)
                 server_info = await launcher.launch(
                     image=self.image_name,
                     username=username,
