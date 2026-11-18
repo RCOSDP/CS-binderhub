@@ -10,9 +10,15 @@ import { Spec, LaunchSpec } from "@jupyterhub/binderhub-client/spec.js";
  * @prop {import("../App.jsx").Provider[]} providers
  * @prop {URL} publicBaseUrl
  * @prop {URL} baseUrl
+ * @prop {number | null} runningEnvironmentCount
  * @param {HomePageProps} props
  */
-export function HomePage({ providers, publicBaseUrl, baseUrl }) {
+export function HomePage({
+  providers,
+  publicBaseUrl,
+  baseUrl,
+  runningEnvironmentCount,
+}) {
   const defaultProvider = providers[0];
   const [selectedProvider, setSelectedProvider] = useState(defaultProvider);
   const [repo, setRepo] = useState("");
@@ -73,6 +79,7 @@ export function HomePage({ providers, publicBaseUrl, baseUrl }) {
         setUrlPath={setUrlPath}
         isLaunching={isLaunching}
         setIsLaunching={setIsLaunching}
+        runningEnvironmentCount={runningEnvironmentCount}
       />
       <BuilderLauncher
         className="bg-custom-dark p-4 pt-2 rounded-bottom"

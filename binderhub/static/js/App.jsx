@@ -77,6 +77,7 @@ export function App({ routerHook }) {
                   providers={PROVIDERS}
                   baseUrl={BASE_URL}
                   publicBaseUrl={PUBLIC_BASE_URL}
+                  runningEnvironmentCount={PAGE_CONFIG.runningEnvironmentCount}
                 />
               </Route>
 
