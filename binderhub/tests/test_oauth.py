@@ -7,6 +7,7 @@ from urllib.parse import urlparse
 
 import pytest
 
+from ..builder import BuildHandler
 from ..oauth.orm import OAuthAccessToken
 from .utils import async_requests
 
@@ -125,3 +126,33 @@ async def test_expired_access_token(app, use_session):
             'Authorization': 'Bearer {}'.format(access_token),
         })
     assert r.status_code == 403
+
+
+@pytest.mark.parametrize(
+    'token_authenticated,hub_user,expected',
+    [
+        # the hub cookie of another user must not override the token's user
+        (True, {'name': 'cookie-user'}, 'token-user'),
+        (True, None, 'token-user'),
+        (False, {'name': 'cookie-user'}, 'cookie-user'),
+    ],
+)
+async def test_launch_as_oauth_token_user(token_authenticated, hub_user, expected):
+    launcher = mock.Mock(retries=1, retry_delay=0, allow_named_servers=False)
+    launcher.launch = mock.AsyncMock(return_value={'url': 'http://hub.example/user/x/'})
+    handler = mock.Mock(
+        settings={'auth_enabled': True, 'launcher': launcher},
+        oauth2_token_authenticated=token_authenticated,
+        user_options={},
+        repo_metric_labels={'provider': 'gh', 'repo': 'test/launch-user'},
+    )
+    handler.check_quota = mock.AsyncMock(return_value=None)
+    handler.emit = mock.AsyncMock()
+    handler.hub_auth.get_user.return_value = hub_user
+    handler.get_current_user.return_value = (
+        {'kind': 'user', 'name': 'token-user'} if token_authenticated else hub_user
+    )
+
+    await BuildHandler.launch(handler, mock.Mock())
+
+    assert launcher.launch.call_args.kwargs['username'] == expected

@@ -833,7 +833,8 @@ class BuildHandler(BaseHandler):
             if self.settings["auth_enabled"]:
                 # get logged in user's name
                 user_model = self.hub_auth.get_user(self)
-                if user_model is None:
+                if user_model is None or self.oauth2_token_authenticated:
+                    # launch as the user that useropt.* and repo_token were authorized for
                     user_model = self.get_current_user()
                 username = user_model["name"]
                 if launcher.allow_named_servers:
