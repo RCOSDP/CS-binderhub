@@ -129,11 +129,16 @@ class BaseHandler(HubOAuthenticated, web.RequestHandler):
         self.set_header("x-ratelimit-reset", str(limit["reset"]))
         self.set_header("x-ratelimit-limit", str(rate_limiter.limit))
 
+    # True when the current user is authenticated by an OAuth2 access token
+    # issued by this BinderHub, not by a cookie which browsers send cross-site
+    oauth2_token_authenticated = False
+
     def get_current_user(self):
         token_provider = self.settings.get("oauth2_token_provider", None)
         if token_provider is not None:
             user = token_provider.get_user_token(self)
             if user is not None:
+                self.oauth2_token_authenticated = True
                 return user
         if not self.settings["auth_enabled"]:
             return "anonymous"
@@ -178,14 +183,17 @@ class BaseHandler(HubOAuthenticated, web.RequestHandler):
             domain = domain.split(':')[0]
         return domain in allowed_hosts
 
-    def get_spec_from_request(self, prefix):
+    def get_spec_from_request(self):
         """Re-extract spec from request.path.
         Get the original, raw spec, without tornado's unquoting.
         This is needed because tornado converts 'foo%2Fbar/ref' to 'foo/bar/ref'.
         """
+        # Handler.spec_prefix must be defined
+        prefix = self.spec_prefix
         idx = self.request.path.index(prefix)
-        spec = self.request.path[idx + len(prefix) + 1 :]
-        return spec
+        provider_spec = self.request.path[idx + len(prefix) :]
+        provider_id, _, spec = provider_spec.partition("/")
+        return provider_id, spec
 
     def get_provider(self, provider_prefix, spec):
         """Construct a provider object"""

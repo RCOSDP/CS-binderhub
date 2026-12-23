@@ -57,6 +57,7 @@ class UIHandler(BaseHandler):
             "page.html",
             page_config=self.page_config,
             extra_footer_scripts=self.settings["extra_footer_scripts"],
+            extra_header_html=self.settings["extra_header_html"],
             opengraph_title=self.opengraph_title,
         )
 
@@ -72,10 +73,11 @@ class RepoLaunchUIHandler(UIHandler):
         self.repo_provider = repo_provider
         return super().initialize()
 
+    spec_prefix = "/v2/"
+
     @authenticated
     async def get(self, provider_id, _escaped_spec):
-        prefix = "/v2/" + provider_id
-        spec = self.get_spec_from_request(prefix)
+        _, spec = self.get_spec_from_request()
 
         build_token = jwt.encode(
             {

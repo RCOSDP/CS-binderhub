@@ -55,6 +55,12 @@ extraConfig: {}
 extraFiles: {}
 
 extraPodSpec: {}
+# securityContext:
+#   runAsNonRoot: true
+#   runAsUser: 1000
+#   fsGroup: 1000
+#   seccompProfile:
+#     type : RuntimeDefault
 
 # Two bits of config need to be set to fully enable cors.
 # config.BinderHub.cors_allow_origin controls the allowed origins for the
@@ -204,6 +210,7 @@ jupyterhub:
                     "binder_launch_host",
                     "binder_persistent_request",
                     "binder_request",
+                    "binder_client_ip",
                 ):
                     if key in self.user_options:
                         env[key.upper()] = self.user_options[key]
@@ -283,7 +290,7 @@ dind:
   daemonset:
     image:
       name: docker.io/library/docker
-      tag: "27.5.1-dind" # ref: https://hub.docker.com/_/docker/tags
+      tag: "28.3.3-dind" # ref: https://hub.docker.com/_/docker/tags
       pullPolicy: ""
       pullSecrets: []
     # Additional command line arguments to pass to dockerd
@@ -303,7 +310,7 @@ pink:
   daemonset:
     image:
       name: quay.io/podman/stable
-      tag: "v5.3.2" # ref: https://quay.io/repository/podman/stable
+      tag: "v5.8.9" # ref: https://quay.io/repository/podman/stable
       pullPolicy: ""
       pullSecrets: []
     lifecycle: {}
@@ -332,11 +339,23 @@ imageCleaner:
   # cull images until it drops below 60%
   imageGCThresholdHigh: 80
   imageGCThresholdLow: 60
-  # cull images on the host docker as well as dind
+  # cull images on the host docker
   # configuration to use if `imageBuilderType: host` is configured
   host:
-    dockerSocket: /var/run/docker.sock
+    dockerSocketDir: /var/run
+    dockerSocketName: docker.sock
     dockerLibDir: /var/lib/docker
+
+httpRoute:
+  enabled: false
+  annotations: {}
+  hostnames: []
+  parentRefs: []
+  filters: []
+  matches:
+    - path:
+        type: PathPrefix
+        value: /
 
 ingress:
   enabled: false
@@ -345,16 +364,14 @@ ingress:
     type: kube-lego
   hosts: []
   ingressClassName:
-  annotations:
-    {}
+  annotations: {}
     # kubernetes.io/ingress.class: nginx
     # kubernetes.io/tls-acme: "true"
   pathSuffix:
     # Suffix added to Ingress's routing path pattern.
     # Specify `*` if your ingress matches path by glob pattern.
   pathType: Prefix
-  tls:
-    []
+  tls: []
     # Secrets must be manually created in the namespace.
     # - secretName: chart-example-tls
     #   hosts:

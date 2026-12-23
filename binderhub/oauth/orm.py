@@ -94,7 +94,12 @@ class OAuthAccessToken(Base):
 
     @classmethod
     def find(cls, db, token):
-        orm_token = db.query(cls).filter(cls.token == token).first()
+        orm_token = (
+            db.query(cls)
+            .filter(cls.token == token)
+            .filter(cls.expires_at >= cls.now())
+            .first()
+        )
         if orm_token and not orm_token.client_id:
             app_log.warning(
                 "Deleting stale oauth token for %s with no client",

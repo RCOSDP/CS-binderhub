@@ -1,18 +1,24 @@
-import { LinkGenerator } from "../components/LinkGenerator.jsx";
-import { BuilderLauncher } from "../components/BuilderLauncher.jsx";
-import { HowItWorks } from "../components/HowItWorks.jsx";
+import { LinkGenerator } from "@jupyterhub/binderhub-react-components/LinkGenerator.jsx";
+import { BuilderLauncher } from "@jupyterhub/binderhub-react-components/BuilderLauncher.jsx";
+import { HowItWorks } from "@jupyterhub/binderhub-react-components/HowItWorks.jsx";
 import { useEffect, useState } from "react";
-import { FaviconUpdater } from "../components/FaviconUpdater.jsx";
-import { Spec, LaunchSpec } from "../spec.js";
+import { FaviconUpdater } from "@jupyterhub/binderhub-react-components/FaviconUpdater.jsx";
+import { Spec, LaunchSpec } from "@jupyterhub/binderhub-client/spec.js";
 
 /**
  * @typedef {object} HomePageProps
  * @prop {import("../App.jsx").Provider[]} providers
  * @prop {URL} publicBaseUrl
  * @prop {URL} baseUrl
+ * @prop {number | null} runningEnvironmentCount
  * @param {HomePageProps} props
  */
-export function HomePage({ providers, publicBaseUrl, baseUrl }) {
+export function HomePage({
+  providers,
+  publicBaseUrl,
+  baseUrl,
+  runningEnvironmentCount,
+}) {
   const defaultProvider = providers[0];
   const [selectedProvider, setSelectedProvider] = useState(defaultProvider);
   const [repo, setRepo] = useState("");
@@ -73,6 +79,7 @@ export function HomePage({ providers, publicBaseUrl, baseUrl }) {
         setUrlPath={setUrlPath}
         isLaunching={isLaunching}
         setIsLaunching={setIsLaunching}
+        runningEnvironmentCount={runningEnvironmentCount}
       />
       <BuilderLauncher
         className="bg-custom-dark p-4 pt-2 rounded-bottom"

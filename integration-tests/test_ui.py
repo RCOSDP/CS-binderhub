@@ -2,9 +2,9 @@
 Integration tests using playwright
 """
 
+import asyncio
 import subprocess
 import sys
-import time
 
 import pytest
 import requests
@@ -35,14 +35,16 @@ async def local_hub_local_binder(request):
     )
 
     url = f"http://127.0.0.1:{port}/services/binder/"
-    for i in range(30):
+    for i in range(60):
+        await asyncio.sleep(1)
         try:
             resp = await async_requests.get(url)
             if resp.status_code == 200:
                 break
         except requests.exceptions.ConnectionError:
             pass
-        time.sleep(1)
+    else:
+        raise RuntimeError("BinderHub server did NOT start in 60 seconds!")
     yield url
 
     proc.terminate()
@@ -108,7 +110,7 @@ async def test_loading_page(
     if status_code == 200:
         nbviewer_url = page.get_by_test_id("nbviewer-iframe").get_attribute("src")
         expected_url = (
-            f"https://nbviewer.jupyter.org/github/{repo}/tree/{ref.replace("/", "")}"
+            f"https://nbviewer.jupyter.org/github/{repo}/tree/{ref.replace('/', '')}"
         )
         assert nbviewer_url == expected_url
 

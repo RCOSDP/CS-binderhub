@@ -2,12 +2,13 @@ docker
 escapism
 jinja2
 jsonschema
-jupyterhub @ git+https://github.com/RCOSDP/CS-jupyterhub.git@5.2.1
+jupyterhub @ git+https://github.com/RCOSDP/CS-jupyterhub.git@5.5.5
 jupyter-repo2docker @ git+https://github.com/RCOSDP/CS-repo2docker.git@2026.10.0
 kubernetes
 prometheus_client
 pyjwt>=2
 python-json-logger
+ruamel.yaml
 tornado>=5.1
 traitlets
 oauthlib>=3.0

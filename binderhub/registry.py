@@ -14,7 +14,7 @@ from traitlets import Bool, Dict, Unicode, default
 from traitlets.config import LoggingConfigurable
 
 DEFAULT_DOCKER_REGISTRY_URL = "https://registry-1.docker.io"
-DEFAULT_DOCKER_AUTH_URL = "https://index.docker.io/v1"
+DEFAULT_DOCKER_AUTH_URL = "https://index.docker.io/v1/"
 
 
 class DockerRegistry(LoggingConfigurable):
@@ -46,7 +46,7 @@ class DockerRegistry(LoggingConfigurable):
             # which assumes https
             auth_config_url = "https://" + auth_config_url
 
-        if auth_config_url.rstrip("/") == DEFAULT_DOCKER_AUTH_URL:
+        if auth_config_url == DEFAULT_DOCKER_AUTH_URL:
             # default docker config key is the v1 registry,
             # but we will talk to the v2 api
             return DEFAULT_DOCKER_REGISTRY_URL
@@ -279,6 +279,7 @@ class DockerRegistry(LoggingConfigurable):
         client = httpclient.AsyncHTTPClient()
         url = f"{self.url}/v2/{image}/manifests/{tag}"
         token = None
+        headers = {"Accept": "application/vnd.oci.image.manifest.v1+json"}
         # first, get a token to perform the manifest request
         if self.token_url:
             token = await self._get_token(
@@ -289,12 +290,13 @@ class DockerRegistry(LoggingConfigurable):
             )
             req = httpclient.HTTPRequest(
                 url,
-                headers={"Authorization": f"Bearer {token}"},
+                headers=headers | {"Authorization": f"Bearer {token}"},
             )
         else:
             # Use basic HTTP auth (htpasswd)
             req = httpclient.HTTPRequest(
                 url,
+                headers=headers,
                 auth_username=self.username,
                 auth_password=self.password,
             )
@@ -337,6 +339,35 @@ class DockerRegistry(LoggingConfigurable):
         (caller should get credentials from some other source)
         """
         return None
+
+
+class GoogleArtifactRegistry(DockerRegistry):
+    """
+    A registry for Google Artifact Registry.
+
+    At present, the only way to generate credentials without having to use the gcloud cli
+    is the metadata server. The metadata server uses the Compute Engine default service account.
+
+    For more information, see https://cloud.google.com/docs/authentication/rest#metadata-server.
+    """
+
+    @default("token_url")
+    def _default_token_url(self):
+        return "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token"
+
+    async def _get_token(self, client, token_url, service, scope):
+        auth_req = httpclient.HTTPRequest(
+            token_url, headers={"Metadata-Flavor": "Google"}
+        )
+        self.log.debug(f"Getting registry token from {token_url}")
+        auth_resp = await client.fetch(auth_req)
+        response_body = json.loads(auth_resp.body.decode("utf-8", "replace"))
+
+        if "access_token" in response_body.keys():
+            token = response_body["access_token"]
+        else:
+            raise ValueError(f"No token in response from registry: {response_body}")
+        return token
 
 
 class FakeRegistry(DockerRegistry):

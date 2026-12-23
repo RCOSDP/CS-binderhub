@@ -184,6 +184,19 @@ class BinderHub(Application):
         config=True,
     )
 
+    extra_header_html = Dict(
+        help="""
+        Extra bits of HTML that should be loaded in the HTML <head> tag of each page.
+
+        Values are included exactly as-is at the end of the `<head>` element.
+        Only the values are set up as snippets.
+        Keys are used only for sorting.
+
+        This should be primarily used for analytics code.
+        """,
+        config=True,
+    )
+
     extra_footer_scripts = Dict(
         {},
         help="""
@@ -288,6 +301,18 @@ class BinderHub(Application):
         """,
         config=True)
 
+    allowed_user_options = List(
+        Unicode(),
+        ["rdm_node", "rdm_api_url", "rdm_node_id"],
+        help="""
+        Names of user options which build requests can pass to the spawner
+        as `useropt.<name>` query parameters.
+
+        They are accepted only from requests authenticated by an OAuth2 access token
+        issued by this BinderHub.
+        """,
+        config=True)
+
     port = Integer(
         8585,
         help="""
@@ -338,6 +363,26 @@ class BinderHub(Application):
 
         Set to false to use only local docker images. Useful when running
         in a single node.
+        """,
+        config=True,
+    )
+
+    block_build_user_agents = List(
+        Unicode(),
+        default_value=[
+            ".*bot.*",
+            ".*gpt.*",
+            ".*crawler.*",
+            ".*spider.*",
+        ],
+        help="""
+        Prevent self-identified bots and crawlers from triggering builds.
+
+        List of user-agent regular expressions which will not be allowed to build.
+
+        Expressions will be case-insensitive.
+
+        Default: broad block of any user agent containing bot/gpt/crawler/spider
         """,
         config=True,
     )
@@ -487,7 +532,7 @@ class BinderHub(Application):
     build_memory_request = ByteSpecification(
         0,
         help="""
-        DEPRECATED: Use c.KubernetesBuildExecutor.memory_request
+        DEPRECATED: Use c.KubernetesBuildExecutor.resources
 
         Amount of memory to request when scheduling a build
 
@@ -1002,6 +1047,11 @@ class BinderHub(Application):
         # Construct a Builder so that we can extract parameters such as the
         # configuration or the version string to pass to /version and /health handlers
         example_builder = self.build_class(parent=self)
+
+        block_build_user_agent_patterns = [
+            re.compile(pattern, re.IGNORECASE)
+            for pattern in self.block_build_user_agents
+        ]
         self.tornado_settings.update(
             {
                 "log_function": log_request,
@@ -1010,6 +1060,7 @@ class BinderHub(Application):
                 "default_opengraph_title": self.default_opengraph_title,
                 "launcher": self.launcher,
                 "ban_networks": self.ban_networks,
+                "block_build_user_agents": block_build_user_agent_patterns,
                 "build_pool": self.build_pool,
                 "build_token_check_origin": self.build_token_check_origin,
                 "build_token_secret": self.build_token_secret,
@@ -1030,6 +1081,8 @@ class BinderHub(Application):
                 "banner_message": self.banner_message,
                 "extra_footer_scripts": self.extra_footer_scripts,
                 "allowed_hosts": self.allowed_hosts,
+                "allowed_user_options": self.allowed_user_options,
+                "extra_header_html": self.extra_header_html,
                 "jinja2_env": jinja_env,
                 "build_docker_config": self.build_docker_config,
                 "base_url": self.base_url,
