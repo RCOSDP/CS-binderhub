@@ -124,7 +124,7 @@ jupyter-repo2docker @ git+https://github.com/RCOSDP/CS-repo2docker.git@2026.10.0
     # via
     #   -r helm-chart/images/binderhub/requirements.in
     #   -r requirements.txt
-jupyterhub @ git+https://github.com/RCOSDP/CS-jupyterhub.git@5.2.1
+jupyterhub @ git+https://github.com/RCOSDP/CS-jupyterhub.git@5.5.5
     # via
     #   -r helm-chart/images/binderhub/requirements.in
     #   -r requirements.txt
