@@ -12,7 +12,7 @@ dependencies:
   #            and run "./dependencies freeze --upgrade".
   #
   - name: jupyterhub
-    version: "4.1.0-20261106"
+    version: "5.5.5-20261224"
     repository: "https://rcosdp.github.io/CS-jhub-helm-chart/"
 description: |-
   BinderHub is like a JupyterHub that automatically builds environments for the
